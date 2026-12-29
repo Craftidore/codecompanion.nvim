@@ -684,7 +684,7 @@ T["Anthropic adapter"]["form_messages"]["includes compaction block from previous
   }, adapter.handlers.form_messages(adapter, messages))
 end
 
-T["Anthropic adapter"]["form_messages"]["compaction block placed after thinking block"] = function()
+T["Anthropic adapter"]["form_messages"]["compaction block placed after ALL thinking blocks"] = function()
   local messages = {
     {
       content = "What's 2 + 2?",
@@ -693,8 +693,13 @@ T["Anthropic adapter"]["form_messages"]["compaction block placed after thinking 
     {
       content = "The answer is 4.",
       reasoning = {
-        content = "Simple arithmetic.",
-        _data = { signature = "mock_sig" },
+        content = "Simple arithmetic.Double-checked.",
+        _data = {
+          blocks = {
+            { thinking = "Simple arithmetic.", signature = "mock_sig_1" },
+            { thinking = "Double-checked.", signature = "mock_sig_2" },
+          },
+        },
       },
       role = "assistant",
       _meta = {
@@ -710,37 +715,49 @@ T["Anthropic adapter"]["form_messages"]["compaction block placed after thinking 
 
   local assistant_msg = result.messages[2]
   h.eq("thinking", assistant_msg.content[1].type)
-  h.eq("compaction", assistant_msg.content[2].type)
-  h.eq("text", assistant_msg.content[3].type)
+  h.eq("thinking", assistant_msg.content[2].type)
+  h.eq("compaction", assistant_msg.content[3].type)
+  h.eq("text", assistant_msg.content[4].type)
 end
 
-T["Anthropic adapter"]["form_reasoning"] = function()
+T["Anthropic adapter"]["form_reasoning"] = new_set()
+
+T["Anthropic adapter"]["form_reasoning"]["joins the chunks of ONE thinking block"] = function()
   local reasoning = {
     {
+      index = 0,
       content = "",
     },
     {
+      index = 0,
       content = "The user is asking if I'm",
     },
     {
+      index = 0,
       content = " working, which is a simple question to check if I'm functioning",
     },
     {
+      index = 0,
       content = " properly. This is a straightforward query that",
     },
     {
+      index = 0,
       content = " doesn't require any complex programming assistance or code",
     },
     {
+      index = 0,
       content = " analysis. I should give a brief, direct",
     },
     {
+      index = 0,
       content = " response confirming that I am functioning and ready to help with",
     },
     {
+      index = 0,
       content = " programming tasks.",
     },
     {
+      index = 0,
       signature = "EukDCkYIBRgCKkDwVZaI617wvi1+P9+q9M1lGFO7ZOgkmyHvC+qfGNa4/nkNcjoTlxrrCAufnzn1SzSATglo7KdHwTrKRxn5KvqcEgyRopWqnZT5GR4VknIaDDG+2FBu65H7US7/AyIw8NGN1o2Zu6WwxROgr7TeAQU+D54dm7lxXoGKI6sXdmLfe7YKSJNDywkyrs5gTGeuKtACKYLIfqA3hL8qmWgTo7anYIaUTLAcT8bCsj3Kcugbg7QZBbQmy+xHKdE22lPTIZZw5vIVb3urA0LLoBQ0TliqFf2qT7G9oMCsoukKFqYn4cHaQNGib4YJjY3SIKDw+xYpgiF6HMjl5lKyrNMwiM7ZZ41z4nOBMFSvCJWPP4kDmaQjBuKT6Wq8HcN6QJQP+0AbAnJe922U+C1W9pXV/fZSNGEkCIMqimHWLu2Ld4FtyIEVjZqTlNg3zbP9UGzWRmqg9nsNnMCdThdHHteEXv+hVfYY4amyXIQvUsKG+EM16Z+mZrLSTzH4oFd2J3q5J1M9NAMJpGD1abaqYeNXNGd7WCkXE8ZiVgbpVhyCFVID1U0y/Fr01JFj2DWuyg/nqKSToViwvxNuzj14s/Q9gL6phvmF5aekmDqrGq3ngJAIRfiKaZBXkFEgvdgmg5GNA031GAE=",
     },
   }
@@ -748,11 +765,48 @@ T["Anthropic adapter"]["form_reasoning"] = function()
   local output = {
     content = "The user is asking if I'm working, which is a simple question to check if I'm functioning properly. This is a straightforward query that doesn't require any complex programming assistance or code analysis. I should give a brief, direct response confirming that I am functioning and ready to help with programming tasks.",
     _data = {
-      signature = "EukDCkYIBRgCKkDwVZaI617wvi1+P9+q9M1lGFO7ZOgkmyHvC+qfGNa4/nkNcjoTlxrrCAufnzn1SzSATglo7KdHwTrKRxn5KvqcEgyRopWqnZT5GR4VknIaDDG+2FBu65H7US7/AyIw8NGN1o2Zu6WwxROgr7TeAQU+D54dm7lxXoGKI6sXdmLfe7YKSJNDywkyrs5gTGeuKtACKYLIfqA3hL8qmWgTo7anYIaUTLAcT8bCsj3Kcugbg7QZBbQmy+xHKdE22lPTIZZw5vIVb3urA0LLoBQ0TliqFf2qT7G9oMCsoukKFqYn4cHaQNGib4YJjY3SIKDw+xYpgiF6HMjl5lKyrNMwiM7ZZ41z4nOBMFSvCJWPP4kDmaQjBuKT6Wq8HcN6QJQP+0AbAnJe922U+C1W9pXV/fZSNGEkCIMqimHWLu2Ld4FtyIEVjZqTlNg3zbP9UGzWRmqg9nsNnMCdThdHHteEXv+hVfYY4amyXIQvUsKG+EM16Z+mZrLSTzH4oFd2J3q5J1M9NAMJpGD1abaqYeNXNGd7WCkXE8ZiVgbpVhyCFVID1U0y/Fr01JFj2DWuyg/nqKSToViwvxNuzj14s/Q9gL6phvmF5aekmDqrGq3ngJAIRfiKaZBXkFEgvdgmg5GNA031GAE=",
+      blocks = {
+        {
+          thinking = "The user is asking if I'm working, which is a simple question to check if I'm functioning properly. This is a straightforward query that doesn't require any complex programming assistance or code analysis. I should give a brief, direct response confirming that I am functioning and ready to help with programming tasks.",
+          signature = "EukDCkYIBRgCKkDwVZaI617wvi1+P9+q9M1lGFO7ZOgkmyHvC+qfGNa4/nkNcjoTlxrrCAufnzn1SzSATglo7KdHwTrKRxn5KvqcEgyRopWqnZT5GR4VknIaDDG+2FBu65H7US7/AyIw8NGN1o2Zu6WwxROgr7TeAQU+D54dm7lxXoGKI6sXdmLfe7YKSJNDywkyrs5gTGeuKtACKYLIfqA3hL8qmWgTo7anYIaUTLAcT8bCsj3Kcugbg7QZBbQmy+xHKdE22lPTIZZw5vIVb3urA0LLoBQ0TliqFf2qT7G9oMCsoukKFqYn4cHaQNGib4YJjY3SIKDw+xYpgiF6HMjl5lKyrNMwiM7ZZ41z4nOBMFSvCJWPP4kDmaQjBuKT6Wq8HcN6QJQP+0AbAnJe922U+C1W9pXV/fZSNGEkCIMqimHWLu2Ld4FtyIEVjZqTlNg3zbP9UGzWRmqg9nsNnMCdThdHHteEXv+hVfYY4amyXIQvUsKG+EM16Z+mZrLSTzH4oFd2J3q5J1M9NAMJpGD1abaqYeNXNGd7WCkXE8ZiVgbpVhyCFVID1U0y/Fr01JFj2DWuyg/nqKSToViwvxNuzj14s/Q9gL6phvmF5aekmDqrGq3ngJAIRfiKaZBXkFEgvdgmg5GNA031GAE=",
+        },
+      },
     },
   }
 
   h.eq(output, adapter.handlers.form_reasoning(adapter, reasoning))
+end
+
+T["Anthropic adapter"]["form_reasoning"]["returns MULTIPLE thinking blocks with their own signatures"] = function()
+  local events = {
+    { type = "content_block_start", index = 0, content_block = { type = "thinking", thinking = "" } },
+    { type = "content_block_delta", index = 0, delta = { type = "thinking_delta", thinking = "First " } },
+    { type = "content_block_delta", index = 0, delta = { type = "thinking_delta", thinking = "thought" } },
+    { type = "content_block_delta", index = 0, delta = { type = "signature_delta", signature = "first_signature" } },
+    { type = "content_block_start", index = 1, content_block = { type = "thinking", thinking = "" } },
+    { type = "content_block_delta", index = 1, delta = { type = "thinking_delta", thinking = "Second thought" } },
+    { type = "content_block_delta", index = 1, delta = { type = "signature_delta", signature = "second_signature" } },
+  }
+
+  local reasoning = {}
+  for _, event in ipairs(events) do
+    local result = adapter.handlers.chat_output(adapter, "data: " .. vim.json.encode(event))
+    table.insert(reasoning, result.output.reasoning)
+  end
+
+  local result = adapter.handlers.form_messages(adapter, {
+    {
+      role = "assistant",
+      content = "The answer",
+      reasoning = adapter.handlers.form_reasoning(adapter, reasoning),
+    },
+  })
+
+  h.eq({
+    { type = "thinking", thinking = "First thought", signature = "first_signature" },
+    { type = "thinking", thinking = "Second thought", signature = "second_signature" },
+    { type = "text", text = "The answer" },
+  }, result.messages[1].content)
 end
 
 T["Anthropic adapter"]["form_tools"] = function()
@@ -970,7 +1024,7 @@ T["Anthropic adapter"]["No Streaming"]["keeps the thinking and its signature"] =
 
   local reasoning = adapter.handlers.chat_output(adapter, json).output.reasoning
   h.expect_starts_with('The user wants me to print "hello world"', reasoning.content)
-  h.expect_starts_with("ErUBCkYIARgCIkC1", reasoning.signature)
+  h.expect_starts_with("ErUBCkYIARgCIkC1", reasoning.blocks[1].signature)
 end
 
 T["Anthropic adapter"]["resolves model capabilities on the first request"] = function()

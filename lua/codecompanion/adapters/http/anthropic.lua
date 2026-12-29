@@ -323,21 +323,33 @@ return {
           m.tools = nil
         end
 
-        -- 8. If reasoning is present, format it as a content block
+        -- 8. If reasoning is present, format it as content blocks
         -- Reasoning carried over from another endpoint has no signature, and is dropped
-        if m.reasoning and m.reasoning._data and m.reasoning._data.signature and type(m.content) == "table" then
-          -- Ref: https://docs.anthropic.com/en/docs/build-with-claude/extended-thinking#how-extended-thinking-works
-          table.insert(m.content, 1, {
-            type = "thinking",
-            thinking = m.reasoning.content,
-            signature = m.reasoning._data.signature,
-          })
+        if m.reasoning and m.reasoning._data and type(m.content) == "table" then
+          -- Chats saved by earlier versions hold a single signature rather than a list of blocks
+          local blocks = m.reasoning._data.blocks
+            or { { thinking = m.reasoning.content, signature = m.reasoning._data.signature } }
+          local position = 1
+          for _, block in ipairs(blocks) do
+            if block.signature then
+              -- Ref: https://docs.anthropic.com/en/docs/build-with-claude/extended-thinking#how-extended-thinking-works
+              table.insert(m.content, position, {
+                type = "thinking",
+                thinking = block.thinking,
+                signature = block.signature,
+              })
+              position = position + 1
+            end
+          end
         end
 
         -- 9. Include any compaction block from a previous response
         -- Ref: https://platform.claude.com/docs/en/build-with-claude/compaction
         if compaction and m.role == self.roles.llm and type(m.content) == "table" then
-          local insert_pos = (m.content[1] and m.content[1].type == "thinking") and 2 or 1
+          local insert_pos = 1
+          while m.content[insert_pos] and m.content[insert_pos].type == "thinking" do
+            insert_pos = insert_pos + 1
+          end
           table.insert(m.content, insert_pos, compaction)
         end
 
@@ -434,22 +446,29 @@ return {
     ---@param data table The reasoning output from the LLM
     ---@return nil|{ content: string, _data: table }
     form_reasoning = function(self, data)
-      local content = vim
-        .iter(data)
-        :map(function(item)
-          return item.content
-        end)
-        :filter(function(content)
-          return content ~= nil
-        end)
-        :join("")
+      local content, blocks, blocks_by_index = {}, {}, {}
 
-      local signature = data[#data].signature
+      -- The API rejects a signature unless its own block is sent back unchanged, so never join blocks
+      for _, chunk in ipairs(data) do
+        table.insert(content, chunk.content)
+        if chunk.blocks then
+          vim.list_extend(blocks, chunk.blocks)
+        else
+          local block = blocks_by_index[chunk.index]
+          if not block then
+            block = { thinking = "" }
+            blocks_by_index[chunk.index] = block
+            table.insert(blocks, block)
+          end
+          block.thinking = block.thinking .. (chunk.content or "")
+          block.signature = chunk.signature or block.signature
+        end
+      end
 
       return {
-        content = content,
+        content = table.concat(content),
         _data = {
-          signature = signature,
+          blocks = blocks,
         },
       }
     end,
@@ -551,8 +570,7 @@ return {
             output.content = ""
           elseif json.type == "content_block_start" then
             if json.content_block.type == "thinking" then
-              output.reasoning = output.reasoning or {}
-              output.reasoning.content = ""
+              output.reasoning = { content = "", index = json.index }
             end
             if json.content_block.type == "compaction" then
               output.meta = { compaction = { type = "compaction", content = "" } }
@@ -568,11 +586,9 @@ return {
             end
           elseif json.type == "content_block_delta" then
             if json.delta.type == "thinking_delta" then
-              output.reasoning = output.reasoning or {}
-              output.reasoning.content = json.delta.thinking
+              output.reasoning = { content = json.delta.thinking, index = json.index }
             elseif json.delta.type == "signature_delta" then
-              output.reasoning = output.reasoning or {}
-              output.reasoning.signature = json.delta.signature
+              output.reasoning = { signature = json.delta.signature, index = json.index }
             elseif json.delta.type == "compaction_delta" then
               output.meta = { compaction = { type = "compaction", content = json.delta.content } }
             else
@@ -593,7 +609,9 @@ return {
               if content.type == "text" then
                 output.content = (output.content or "") .. content.text
               elseif content.type == "thinking" then
-                output.reasoning = { content = content.thinking, signature = content.signature }
+                output.reasoning = output.reasoning or { content = "", blocks = {} }
+                output.reasoning.content = output.reasoning.content .. content.thinking
+                table.insert(output.reasoning.blocks, { thinking = content.thinking, signature = content.signature })
               elseif content.type == "compaction" then
                 output.meta = output.meta or {}
                 output.meta.compaction = { type = "compaction", content = content.content }
