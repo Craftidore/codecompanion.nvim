@@ -257,6 +257,7 @@ function Tools:execute(chat, tools)
   if not ok then
     log:error("chat::tools::init::execute - Execution error %s", err)
     self.status = CONSTANTS.STATUS_ERROR
+    chat.tool_orchestrator = nil
     vim.schedule(function()
       utils.fire("ToolsFinished", { id = id, bufnr = self.bufnr })
     end)

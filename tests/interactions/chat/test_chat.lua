@@ -782,6 +782,52 @@ T["Chat"]["submit completes orphaned tool calls before the payload is built"] = 
   h.eq(true, result.stands_in_before_the_user_message)
 end
 
+T["Chat"]["DOES NOT submit over a tool that is STILL RUNNING"] = function()
+  local result = child.lua([[
+    local tool_call = { id = "call_1", type = "function", ["function"] = { name = "slow_tool", arguments = "{}" } }
+    table.insert(_G.chat.messages, { role = "llm", tools = { calls = { tool_call } } })
+
+    local finish_tool
+    local Orchestrator = require("codecompanion.interactions.chat.tools.orchestrator")
+    local orchestrator = Orchestrator.new(_G.tools, 1)
+    _G.tools.chat = _G.chat
+    _G.chat.tool_orchestrator = orchestrator
+    orchestrator.queue:push({
+      name = "slow_tool",
+      function_call = tool_call,
+      cmds = {
+        function(_, _, opts)
+          finish_tool = opts.output_cb
+        end,
+      },
+      output = {
+        success = function(self, stdout, meta)
+          meta.tools.chat:add_tool_output(self, { content = stdout[1] })
+        end,
+      },
+    })
+    orchestrator:setup_next_tool()
+
+    _G.chat:add_buf_message({ role = "user", content = "Carry on" })
+    _G.chat:submit()
+    local request_sent = _G.chat.current_request ~= nil
+
+    finish_tool({ status = "success", data = "real output" })
+
+    return {
+      request_sent = request_sent,
+      tool_results = vim.iter(_G.chat.messages):filter(function(message)
+        return message.tools and message.tools.call_id == "call_1"
+      end):map(function(message)
+        return message.content
+      end):totable(),
+    }
+  ]])
+
+  h.eq(false, result.request_sent)
+  h.eq({ "real output" }, result.tool_results)
+end
+
 T["Chat"]["submit leaves orphaned tool calls alone when on_before_submit prevents it"] = function()
   local result = child.lua([[
     _G.chat:add_callback("on_before_submit", function()

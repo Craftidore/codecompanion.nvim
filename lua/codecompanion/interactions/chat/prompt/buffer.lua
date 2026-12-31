@@ -1,6 +1,7 @@
 local config = require("codecompanion.config")
 local helpers = require("codecompanion.interactions.chat.helpers")
 local parser = require("codecompanion.interactions.chat.parser")
+local utils = require("codecompanion.utils")
 
 local api = vim.api
 local get_node_range = vim.treesitter.get_node_range --[[@as function]]
@@ -122,8 +123,14 @@ function BufferPrompt:add(args)
   self.chat:add_buf_message({ role = config.constants.USER_ROLE, content = args.content })
 end
 
----@return boolean
+---Hold the prompt back whilst tools are running, as their results aren't in the chat yet
+---@return boolean should_submit
 function BufferPrompt:prepare_submit()
+  -- Submitting now sends stand-in tool results, which the real output then alters. Anthropic rejects altered history
+  if self.chat.tool_orchestrator then
+    utils.notify("Tools are still running. Wait for them to finish, or stop the chat first", vim.log.levels.WARN)
+    return false
+  end
   return true
 end
 
