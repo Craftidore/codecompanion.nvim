@@ -1,3 +1,5 @@
+# WARNING: 100% of my changes to this repo are vibe-coded. They were done on my employer's dollar, and solely exist so that I can keep doing work using neovim and not be forced to use vscode. I do not approve of this kind of reckless vibe-coding, but "taking the time to do a good job" is a foreign concept to my boss.
+
 <!-- panvimdoc-ignore-start -->
 
 <p align="center">
